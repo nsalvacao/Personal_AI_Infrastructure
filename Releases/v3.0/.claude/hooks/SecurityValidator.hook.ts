@@ -579,13 +579,15 @@ async function main(): Promise<void> {
   let input: HookInput;
 
   try {
-    // Fast stdin read with timeout
-    const text = await Promise.race([
-      Bun.stdin.text(),
-      new Promise<string>((_, reject) =>
-        setTimeout(() => reject(new Error('timeout')), 100)
-      )
-    ]);
+    // Fast stdin read with timeout (process.stdin for Windows/MSYS compat)
+    const text = await new Promise<string>((resolve) => {
+      let data = '';
+      const timer = setTimeout(() => resolve(data), 100);
+      process.stdin.setEncoding('utf8');
+      process.stdin.on('data', chunk => { data += chunk; });
+      process.stdin.on('end', () => { clearTimeout(timer); resolve(data); });
+      process.stdin.on('error', () => { clearTimeout(timer); resolve(''); });
+    });
 
     if (!text.trim()) {
       console.log(JSON.stringify({ continue: true }));
